@@ -1,0 +1,124 @@
+import java.util.Random
+
+val Random rnd = new Random()
+
+// 1. Симуляція віртуальних датчиків (щохвилини)
+rule "Simulate virtual sensors"
+when
+    Time cron "0 * * * * ?" or
+    System started
+then
+    val Procedures.Procedure5<String, Double, Double, Double, Double> step = [ name, base, noise, lo, hi |
+        val item = gRRD.members.findFirst[ i | i.name == name ]
+        var Double prev = base
+        if (item !== null && item.state instanceof Number) {
+            prev = (item.state as Number).doubleValue
+        }
+        var Double next = prev + (base - prev) * 0.05 + (rnd.nextDouble - 0.5) * noise
+        if (next < lo) next = lo
+        if (next > hi) next = hi
+        postUpdate(name, String::format("%.1f", next).replace(",", "."))
+    ]
+
+    step.apply("Temp_Living",  22.0, 0.8, 10.0, 35.0)
+    step.apply("Temp_Bedroom", 20.0, 0.6, 10.0, 35.0)
+    step.apply("Temp_Kitchen", 24.0, 1.0, 10.0, 35.0)
+    step.apply("Hum_Living",  45.0, 2.0, 20.0, 80.0)
+    step.apply("Hum_Bedroom", 50.0, 2.0, 20.0, 80.0)
+    step.apply("Hum_Kitchen", 55.0, 3.0, 20.0, 80.0)
+end
+
+// Ручний стрибок температури для демонстрації аномалії
+rule "Manual temperature spike"
+when
+    Item Sim_Spike changed to ON
+then
+    val cur = (Temp_Kitchen.state as Number).doubleValue
+    postUpdate("Temp_Kitchen", String::format("%.1f", cur + 7.5).replace(",", "."))
+    Sim_Spike.postUpdate(OFF)
+end
+
+// 2. Середнє, мін/макс, різниця між кімнатами
+rule "Compute avg min max"
+when
+    Member of gTemperature changed or
+    Member of gHumidity changed
+then
+    var Double sum = 0.0
+    var Double min = 1000.0
+    var Double max = -1000.0
+    var int n = 0
+
+    gTemperature.members.forEach [ i |
+        if (i.state instanceof Number) {
+            val v = (i.state as Number).doubleValue
+            sum = sum + v
+            if (v < min) min = v
+            if (v > max) max = v
+            n = n + 1
+        }
+    ]
+
+    if (n > 0) {
+        postUpdate("Temp_Avg", String::format("%.2f", sum / n).replace(",", "."))
+        postUpdate("Temp_Min", String::format("%.1f", min).replace(",", "."))
+        postUpdate("Temp_Max", String::format("%.1f", max).replace(",", "."))
+        val spread = max - min
+        postUpdate("Temp_Spread", String::format("%.1f", spread).replace(",", "."))
+
+        if (spread > 5.0) {
+            logWarn("anomaly", "Різниця температур між кімнатами {} °C (> 5 °C)", String::format("%.1f", spread))
+            Anomaly_Alarm.postUpdate(ON)
+            Anomaly_Last.postUpdate(now.toString("HH:mm:ss") + " — різниця між кімнатами " + String::format("%.1f", spread) + " °C")
+        } else {
+            Anomaly_Alarm.postUpdate(OFF)
+        }
+    }
+
+    var Double hsum = 0.0
+    var int hn = 0
+    gHumidity.members.forEach [ i |
+        if (i.state instanceof Number) {
+            hsum = hsum + (i.state as Number).doubleValue
+            hn = hn + 1
+        }
+    ]
+    if (hn > 0) postUpdate("Hum_Avg", String::format("%.1f", hsum / hn).replace(",", "."))
+end
+
+// 3. Агрегована середня за годину (з RRD4j)
+rule "Hourly aggregation"
+when
+    Time cron "30 * * * * ?"
+then
+    val since = now.minusHours(1)
+    val Procedures.Procedure2<GenericItem, String> agg = [ src, dst |
+        val avg = src.averageSince(since, "rrd4j")
+        if (avg !== null) {
+            postUpdate(dst, String::format("%.2f", avg.doubleValue).replace(",", "."))
+        }
+    ]
+    agg.apply(Temp_Avg, "Temp_Avg_Hour")
+    agg.apply(Temp_Living, "Temp_Living_Hour")
+    agg.apply(Temp_Bedroom, "Temp_Bedroom_Hour")
+    agg.apply(Temp_Kitchen, "Temp_Kitchen_Hour")
+end
+
+// 4. Детекція аномалій: стрибок > 5 °C за один крок
+rule "Detect temperature jump"
+when
+    Member of gTemperature changed
+then
+    if (previousState instanceof Number && newState instanceof Number) {
+        val diff = Math::abs((newState as Number).doubleValue - (previousState as Number).doubleValue)
+        if (diff > 5.0) {
+            val msg = now.toString("HH:mm:ss") + " — " + triggeringItemName + ": стрибок " + String::format("%.1f", diff) + " °C"
+            logWarn("anomaly", "АНОМАЛІЯ: {}", msg)
+            Anomaly_Last.postUpdate(msg)
+            Anomaly_Alarm.postUpdate(ON)
+            var cnt = 0
+            if (Anomaly_Count.state instanceof Number) cnt = (Anomaly_Count.state as Number).intValue
+            Anomaly_Count.postUpdate(cnt + 1)
+        }
+    }
+end

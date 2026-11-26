@@ -1,0 +1,33 @@
+// ===== Групи =====
+Group gRRD
+Group:Number:AVG gTemperature "Температура [%.1f °C]" <temperature> (gRRD)
+Group:Number:AVG gHumidity    "Вологість [%.1f %%]"   <humidity>    (gRRD)
+
+// ===== Віртуальні датчики температури (3 кімнати) =====
+Number Temp_Living  "Вітальня: температура [%.1f °C]" <temperature> (gTemperature, gRRD)
+Number Temp_Bedroom "Спальня: температура [%.1f °C]"  <temperature> (gTemperature, gRRD)
+Number Temp_Kitchen "Кухня: температура [%.1f °C]"    <temperature> (gTemperature, gRRD)
+
+// ===== Віртуальні датчики вологості (3 кімнати) =====
+Number Hum_Living  "Вітальня: вологість [%.1f %%]" <humidity> (gHumidity, gRRD)
+Number Hum_Bedroom "Спальня: вологість [%.1f %%]"  <humidity> (gHumidity, gRRD)
+Number Hum_Kitchen "Кухня: вологість [%.1f %%]"    <humidity> (gHumidity, gRRD)
+
+// ===== Результати обробки =====
+Number Temp_Avg          "Середня температура [%.2f °C]"                <temperature> (gRRD)
+Number Temp_Min          "Мінімум температури [%.1f °C]"                <temperature> (gRRD)
+Number Temp_Max          "Максимум температури [%.1f °C]"               <temperature> (gRRD)
+Number Temp_Spread       "Різниця max-min між кімнатами [%.1f °C]"      <temperature> (gRRD)
+Number Temp_Avg_Hour     "Середня за годину (усі кімнати) [%.2f °C]"    <temperature> (gRRD)
+Number Temp_Living_Hour  "Вітальня, середня за годину [%.2f °C]"        <temperature> (gRRD)
+Number Temp_Bedroom_Hour "Спальня, середня за годину [%.2f °C]"         <temperature> (gRRD)
+Number Temp_Kitchen_Hour "Кухня, середня за годину [%.2f °C]"           <temperature> (gRRD)
+Number Hum_Avg           "Середня вологість [%.1f %%]"                  <humidity>    (gRRD)
+
+// ===== Аномалії =====
+Switch Anomaly_Alarm "Аномалія виявлена"       <alarm>
+String Anomaly_Last  "Остання аномалія [%s]"   <alarm>
+Number Anomaly_Count "Кількість аномалій [%d]" <alarm>
+
+// ===== Керування симуляцією =====
+Switch Sim_Spike "Симулювати стрибок температури" <fire>

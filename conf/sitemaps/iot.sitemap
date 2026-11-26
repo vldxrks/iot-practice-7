@@ -1,0 +1,38 @@
+sitemap iot label="Практична 7: Обробка IoT-даних" {
+    Frame label="Поточна температура" {
+        Text item=Temp_Living
+        Text item=Temp_Bedroom
+        Text item=Temp_Kitchen
+    }
+    Frame label="Поточна вологість" {
+        Text item=Hum_Living
+        Text item=Hum_Bedroom
+        Text item=Hum_Kitchen
+        Text item=Hum_Avg
+    }
+    Frame label="Статистика" {
+        Text item=Temp_Avg
+        Text item=Temp_Min
+        Text item=Temp_Max
+        Text item=Temp_Spread
+        Text item=Temp_Avg_Hour
+        Text item=Temp_Living_Hour
+        Text item=Temp_Bedroom_Hour
+        Text item=Temp_Kitchen_Hour
+    }
+    Frame label="Аномалії" {
+        Text item=Anomaly_Alarm
+        Text item=Anomaly_Last
+        Text item=Anomaly_Count
+        Switch item=Sim_Spike
+    }
+    Frame label="Графіки температури" {
+        Chart item=gTemperature label="Температура — година" period=h refresh=60000
+        Chart item=gTemperature label="Температура — день" period=D refresh=60000
+        Chart item=Temp_Avg label="Середня температура — день" period=D refresh=60000
+    }
+    Frame label="Графіки вологості" {
+        Chart item=gHumidity label="Вологість — година" period=h refresh=60000
+        Chart item=gHumidity label="Вологість — день" period=D refresh=60000
+    }
+}

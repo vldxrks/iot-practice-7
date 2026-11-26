@@ -1,0 +1,9 @@
+Strategies {
+    // RRD4j вимагає регулярних записів — щохвилини + при кожній зміні
+    everyMinute : "0 * * * * ?"
+    default = everyChange
+}
+
+Items {
+    gRRD* : strategy = everyChange, everyMinute, restoreOnStartup
+}
